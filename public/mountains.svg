@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 180" fill="none">
+  <defs>
+    <linearGradient id="peaks" x1="282" y1="28" x2="266" y2="125" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#a0e0d5"/>
+      <stop offset="1" stop-color="#77c6b8"/>
+    </linearGradient>
+    <linearGradient id="slope" x1="264" y1="83" x2="266" y2="181" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#64b8a9"/>
+      <stop offset="1" stop-color="#329c8b"/>
+    </linearGradient>
+    <linearGradient id="front" x1="324" y1="94" x2="301" y2="185" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#48ad9b"/>
+      <stop offset="1" stop-color="#278f80"/>
+    </linearGradient>
+    <linearGradient id="pine" x1="15" y1="44" x2="51" y2="99" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#146658"/>
+      <stop offset="1" stop-color="#0b4d43"/>
+    </linearGradient>
+    <symbol id="tree" viewBox="0 0 66 125">
+      <path d="M33 1c-3 14-5 22-8 27-2 3-5 5-9 6 0 4 4 6 9 6-3 6-6 10-15 13 0 5 6 8 13 7-4 8-9 13-18 15 1 5 7 8 14 7-4 7-10 12-19 14 2 7 9 10 18 8-3 5-9 10-15 12 4 5 13 6 24 3v7h13v-8c10 3 19 2 23-4-7-2-12-7-15-12 8 2 15-1 18-7-10-3-15-7-19-14 8 1 13-2 14-8-9-3-14-7-18-14 7 0 12-3 12-8-8-3-13-8-16-13 5 0 9-3 9-6-4-2-8-4-10-8-3-5-4-14-5-24Z" fill="url(#pine)"/>
+      <path d="M33 4c-2 19-3 29-9 37l7-2c-3 10-9 17-17 19 6 1 10-1 15-3-3 10-11 16-21 21 6 0 12-1 18-5-4 11-13 19-22 24 8 0 16-4 21-8-4 13-10 19-18 25 10-1 21-7 25-13l2-84Z" fill="#257565" opacity=".26"/>
+      <path d="M35 16c1 11 3 21 10 23l-6-1c3 7 7 12 13 15l-10-2c4 11 10 15 17 20l-13-3c4 10 11 16 19 19l-18-3c4 12 8 16 15 20l-13-2 11 12c-6 2-13 1-22-1l-3-97Z" fill="#083c34" opacity=".22"/>
+    </symbol>
+  </defs>
+  <path d="M0 48c20-13 39-14 64-3l47 18c11 4 20 4 34 0 16-5 35-16 47-19 7-2 16 4 23 8l38 21c10-3 21-11 30-12 4 0 8 0 14-4l46-26c6-4 13-1 19 2 20 12 40 20 64 29l54 17 60-7v108H0Z" fill="url(#peaks)"/>
+  <path d="m191 45 12 11 8 13 10 8-4-8 14 10-8-11 19 9-28-23c-7-5-14-10-23-9Zm158-15 13 14 7 11-8-4 14 19-12-7-10-7 2 8-11-13 4-10-6 6 4-13Z" fill="#c1ebe2" opacity=".49"/>
+  <path d="m195 51 3 10 7 11 3 1 3 8 6 2-5-9-9-15Zm159-16 13 12 10 5 11 12-10-4 5 6-12-7-4 1-7-12Z" fill="#d5f2ea" opacity=".2"/>
+  <path d="M0 63c26-4 52 1 73 13 16 9 37 9 58 13l51 18 44-7c10-1 20 2 31 0 31-3 52-4 75-14 16-6 28-7 47-4l39 9c16 3 37 2 57-1l65-11v101H0Z" fill="url(#slope)" opacity=".7"/>
+  <path d="M0 71c41 1 58 10 84 15 19 4 38 1 58 8l53 21c14-4 26-9 37-13 19 3 37 11 55 16l50 13c32-10 61-21 91-23 38-2 73 7 112 11v61H0Z" fill="url(#slope)"/>
+  <path d="M0 90c40 3 60 13 91 22 29 8 52 18 78 26l45 18c26-10 51-14 76-22 17-5 30-7 40-15l8 2c15-5 29-13 46-17 14-3 29-5 45-4l60 21 51 10v49H0Z" fill="url(#front)"/>
+  <path d="M0 123c49-24 83-24 120-11 42 15 68 23 106 35 34 11 74 17 111 19l104-25 99-12v51H0Z" fill="#248c7e" opacity=".55"/>
+  <use href="#tree" x="42" y="19" width="45" height="102" opacity=".9"/>
+  <use href="#tree" x="74" y="1" width="70" height="132"/>
+  <use href="#tree" x="112" y="78" width="44" height="82"/>
+  <use href="#tree" x="148" y="83" width="46" height="87"/>
+  <use href="#tree" x="342" y="75" width="61" height="110"/>
+  <use href="#tree" x="382" y="84" width="36" height="75" opacity=".75"/>
+  <use href="#tree" x="395" y="33" width="67" height="105"/>
+  <use href="#tree" x="439" y="2" width="64" height="121"/>
+  <use href="#tree" x="486" y="56" width="47" height="104" opacity=".9"/>
+</svg>
