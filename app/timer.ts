@@ -43,6 +43,8 @@ export type Dashboard = {
   longBreakEvery: number;
   cycleFocusCount: number;
   sessions: Session[];
+  sessionsResetAt: number;
+  pendingFocusIds: string[];
   chimedCompletionId: string | null;
 };
 
@@ -53,7 +55,7 @@ export type DashboardPreferences = Partial<Pick<Dashboard,
 const minute = 60_000;
 export const maxDurationMinutes = 90;
 export const maxPresetNameLength = 40;
-export const storageKey = "pomodoro-focus:v2";
+export const guestStorageKey = "focus-loop:v1:guest";
 
 export function localDay(timestamp: number) {
   const date = new Date(timestamp);
@@ -74,6 +76,8 @@ export function initialDashboard(): Dashboard {
     longBreakEvery: 4,
     cycleFocusCount: 0,
     sessions: [],
+    sessionsResetAt: 0,
+    pendingFocusIds: [],
     chimedCompletionId: null,
   };
 }
@@ -140,6 +144,10 @@ export function skipPhase(dashboard: Dashboard, now: number) {
   return advancePhase(dashboard, now, null, false);
 }
 
+export function resetSessionCounters(dashboard: Dashboard, now: number) {
+  return { ...dashboard, sessionsResetAt: now, cycleFocusCount: 0 };
+}
+
 export function settleTimer(dashboard: Dashboard, now: number, allowAutoStart = true) {
   const { endsAt } = dashboard.timer;
   return endsAt !== null && endsAt <= now ? advancePhase(dashboard, now, endsAt, allowAutoStart) : dashboard;
@@ -177,7 +185,7 @@ function readDurations(value: unknown): Durations | undefined {
   }
 }
 
-function readSessions(value: unknown): Session[] {
+export function readSessions(value: unknown): Session[] {
   if (!Array.isArray(value)) return [];
   const unique = new Map<string, Session>();
   for (const candidate of value) {
@@ -244,6 +252,11 @@ function recoverDashboard(stored: StoredRecord, legacy: boolean): Dashboard {
   if (integerInRange(stored.cycleFocusCount, 0, 10)) dashboard.cycleFocusCount = stored.cycleFocusCount;
   if (typeof stored.chimedCompletionId === "string") dashboard.chimedCompletionId = stored.chimedCompletionId;
   dashboard.sessions = readSessions(stored.sessions);
+  if (timestamp(stored.sessionsResetAt)) dashboard.sessionsResetAt = stored.sessionsResetAt;
+  if (Array.isArray(stored.pendingFocusIds)) {
+    const focusIds = new Set(dashboard.sessions.filter((session) => session.phase === "focus").map((session) => session.id));
+    dashboard.pendingFocusIds = [...new Set(stored.pendingFocusIds.filter((id): id is string => typeof id === "string" && focusIds.has(id)))];
+  }
   dashboard.timer = readTimer(stored.timer, dashboard, legacy);
 
   if (legacy) {
@@ -265,13 +278,16 @@ function readStored(key: string): StoredRecord | undefined {
   }
 }
 
-export function readDashboard() {
+export function readDashboard(storageKey = guestStorageKey) {
   const stored = readStored(storageKey);
   if (stored) return recoverDashboard(stored, false);
+  if (storageKey !== guestStorageKey) return null;
+  const previous = readStored("pomodoro-focus:v2");
+  if (previous) return recoverDashboard(previous, false);
   const legacy = readStored("pomodoro-focus:v1");
   return legacy ? recoverDashboard(legacy, true) : null;
 }
 
-export function saveDashboard(dashboard: Dashboard) {
+export function saveDashboard(dashboard: Dashboard, storageKey = guestStorageKey) {
   localStorage.setItem(storageKey, JSON.stringify(dashboard));
 }

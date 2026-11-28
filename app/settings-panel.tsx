@@ -21,10 +21,11 @@ type Props = {
   onTestSound: () => Promise<string>;
 };
 
-function PresetEditor({ initial, onSave, onCancel }: {
+export function PresetEditor({ initial, onSave, onCancel, title }: {
   initial: PresetDraft;
   onSave: Props["onSave"];
   onCancel: () => void;
+  title?: string;
 }) {
   const nameInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
@@ -53,8 +54,8 @@ function PresetEditor({ initial, onSave, onCancel }: {
   }
 
   return (
-    <form className="preset-editor" aria-label={initial.id ? "Edit custom preset" : "Create custom preset"} onSubmit={submit}>
-      <h3>{initial.id ? "Edit custom preset" : "Create custom preset"}</h3>
+    <form className="preset-editor" aria-label={title ?? (initial.id ? "Edit custom preset" : "Create custom preset")} onSubmit={submit}>
+      <h3>{title ?? (initial.id ? "Edit custom preset" : "Create custom preset")}</h3>
       <label className="preset-name">Preset name
         <input ref={nameInput} name="name" defaultValue={initial.label} maxLength={maxPresetNameLength} required aria-describedby={error ? "preset-error" : undefined} />
       </label>
