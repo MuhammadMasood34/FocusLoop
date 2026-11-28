@@ -1,18 +1,22 @@
 "use client";
 
 import {
-  Armchair, Calendar, ChevronDown, CircleCheck, Clock, Moon, Play,
+  Armchair, Calendar, ChevronDown, CircleCheck, Clock, Moon, Pencil, Play,
   RotateCcw, Settings, SkipForward,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import type { User } from "firebase/auth";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AccountControl, useAccount } from "./account-control";
 import { CoffeeIcon, FocusIcon, PauseIcon, SessionsIcon, TomatoFruit, TomatoMark, WaveIcon } from "./artwork";
-import { SettingsPanel, type PresetDraft } from "./settings-panel";
+import { accountStorageKey } from "./firebase";
+import { PresetEditor, SettingsPanel, type PresetDraft } from "./settings-panel";
 import {
-  builtInPresets, formatTime, getDurations, isInProgress, labelInUse, localDay, newId, newTimer,
-  phaseLabels, phases, refreshIdleTimer, skipPhase, timeLeft, toggleTimer,
+  builtInPresets, formatTime, getDurations, guestStorageKey, isInProgress, labelInUse, localDay, newId, newTimer,
+  phaseLabels, phases, refreshIdleTimer, resetSessionCounters, skipPhase, timeLeft, toggleTimer,
   type CustomPreset, type Dashboard, type Phase,
 } from "./timer";
 import { useDashboard } from "./use-dashboard";
+import { useCloudSessions } from "./use-cloud-sessions";
 
 const navigation = [
   { name: "Timer", icon: Play },
@@ -26,18 +30,33 @@ type View = (typeof navigation)[number]["name"];
 type Confirmation = { title: string; message: string; button: string; confirm: () => void };
 
 export default function Home() {
+  const user = useAccount();
+  if (user === undefined) return <main className="account-loading" role="status">Loading Focus Loop…</main>;
+  const storageKey = user ? accountStorageKey(user.uid) : guestStorageKey;
+  return <DashboardScreen key={storageKey} storageKey={storageKey} user={user} />;
+}
+
+function DashboardScreen({ storageKey, user }: { storageKey: string; user: User | null }) {
   const [view, setView] = useState<View>("Timer");
   const [editor, setEditor] = useState<PresetDraft | null>(null);
   const [pending, setPending] = useState<Confirmation | null>(null);
   const [notice, setNotice] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
-  const { dashboard: data, now, completion, clearCompletion, transact, armAudio, testSound, updatePreferences } = useDashboard();
+  const timerEditor = useRef<HTMLDialogElement>(null);
+  const dashboard = useDashboard(storageKey, Boolean(user));
+  const { dashboard: data, now, completion, clearCompletion, transact, armAudio, testSound, updatePreferences } = dashboard;
+  const { cloudSessions, syncError, retrySync } = useCloudSessions(user?.uid ?? null, storageKey, dashboard);
   const { timer, dark, goal, preset } = data;
   const running = timer.endsAt !== null;
   const durations = getDurations(data);
   const remaining = timeLeft(timer, now);
+  const dialProgress = 100 * remaining / timer.duration;
   const day = now ? localDay(now) : "";
-  const today = data.sessions.filter((session) => localDay(session.finishedAt) === day);
+  const history = useMemo(() => {
+    const byId = new Map([...cloudSessions, ...data.sessions].map((entry) => [entry.id, entry]));
+    return Array.from(byId.values()).sort((a, b) => b.finishedAt - a.finishedAt);
+  }, [cloudSessions, data.sessions]);
+  const today = useMemo(() => history.filter((session) => session.finishedAt > data.sessionsResetAt && localDay(session.finishedAt) === day), [data.sessionsResetAt, day, history]);
   const focusSessions = today.filter((session) => session.phase === "focus");
   const focusMinutes = focusSessions.reduce((total, session) => total + session.minutes, 0);
   const breakMinutes = today.reduce((total, session) => total + (session.phase === "focus" ? 0 : session.minutes), 0);
@@ -47,6 +66,10 @@ export default function Home() {
   useEffect(() => {
     if (pending && dialog.current && !dialog.current.open) dialog.current.showModal();
   }, [pending]);
+
+  useEffect(() => {
+    if (view === "Timer" && editor && timerEditor.current && !timerEditor.current.open) timerEditor.current.showModal();
+  }, [editor, view]);
 
   function matchesCurrentTimer(current: Dashboard) {
     return current.timer.id === timer.id && current.timer.phase === timer.phase && current.timer.endsAt === timer.endsAt;
@@ -80,7 +103,14 @@ export default function Home() {
 
   function createPreset() {
     setEditor({ label: "", durations });
-    setView("Settings");
+    if (view === "Sessions") setView("Settings");
+  }
+
+  function editTimer() {
+    const selected = data.customPresets.find(({ id }) => id === preset);
+    let label = "Custom timer";
+    for (let number = 2; labelInUse(data, label); number++) label = `Custom timer ${number}`;
+    setEditor(selected ?? { label, durations });
   }
 
   function navigate(next: View) {
@@ -91,8 +121,9 @@ export default function Home() {
   }
 
   function closeEditor() {
+    if (timerEditor.current?.open) timerEditor.current.close();
     setEditor(null);
-    document.getElementById("create-preset-button")?.focus();
+    if (view === "Settings") document.getElementById("create-preset-button")?.focus();
   }
 
   async function choosePreset(id: string) {
@@ -153,14 +184,27 @@ export default function Home() {
     });
   }
 
+  function resetSessions() {
+    setPending({
+      title: "Reset session counters?",
+      message: "Reset today’s focus and break totals and start a new focus cycle in this browser. Completed entries stay in Sessions.",
+      button: "Reset sessions",
+      confirm: () => {
+        clearCompletion();
+        setNotice("Session counters reset on this browser.");
+        void transact(resetSessionCounters);
+      },
+    });
+  }
+
   return (
     <div className="app-shell" data-theme={dark ? "dark" : "light"} data-view={view} onClickCapture={() => {
       if (data.soundEnabled && data.volume > 0) void armAudio();
     }}>
       <aside className="sidebar" aria-label="Sidebar">
-        <button className="brand" onClick={() => navigate("Timer")} aria-label="Pomodoro Focus home">
+        <button className="brand" onClick={() => navigate("Timer")} aria-label="Focus Loop home">
           <TomatoMark className="brand-mark" />
-          <span><strong>Pomodoro</strong><span>Focus</span></span>
+          <span><strong>Focus</strong><span>Loop</span></span>
         </button>
 
         <nav className="navigation" aria-label="Main navigation">
@@ -173,6 +217,8 @@ export default function Home() {
         </nav>
 
         <div className="sidebar-plant" aria-hidden="true" />
+
+        <AccountControl user={user} />
 
         <button className="theme-toggle" role="switch" aria-checked={dark} onClick={() => void transact((current) => ({ ...current, dark: !current.dark }))}>
           <Moon aria-hidden="true" />
@@ -188,18 +234,21 @@ export default function Home() {
             <p hidden={Boolean(status)}>{view === "Timer" ? "Work in focused sessions, take short breaks, and get more done." : view === "Sessions" ? "Review your completed focus sessions and breaks." : "Adjust timer presets, cycle preferences, and sound."}</p>
             <p className={status ? "dashboard-status" : "visually-hidden"} role="status">{status}</p>
           </div>
-          <div className="preset-control">
-            <TomatoFruit className="preset-tomato" />
-            <select aria-label="Timer preset" value={preset} onChange={(event) => void choosePreset(event.target.value)}>
-              <optgroup label="Built-in presets">
-                {builtInPresets.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
-              </optgroup>
-              {data.customPresets.length > 0 && <optgroup label="Custom presets">
-                {data.customPresets.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
-              </optgroup>}
-              <option value="create-preset">Create custom preset…</option>
-            </select>
-            <ChevronDown className="preset-chevron" aria-hidden="true" />
+          <div className="timer-setup">
+            <div className="preset-control">
+              <TomatoFruit className="preset-tomato" />
+              <select aria-label="Timer preset" value={preset} onChange={(event) => void choosePreset(event.target.value)}>
+                <optgroup label="Built-in presets">
+                  {builtInPresets.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+                </optgroup>
+                {data.customPresets.length > 0 && <optgroup label="Custom presets">
+                  {data.customPresets.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+                </optgroup>}
+                <option value="create-preset">Create custom preset…</option>
+              </select>
+              <ChevronDown className="preset-chevron" aria-hidden="true" />
+            </div>
+            {view === "Timer" && <button className="edit-timer-button" type="button" aria-label="Edit timer" title="Edit timer" onClick={editTimer}><Pencil aria-hidden="true" /></button>}
           </div>
         </header>
 
@@ -208,7 +257,7 @@ export default function Home() {
             <section className="timer-section" aria-label="Pomodoro timer">
               <div className="dial">
                 <div className="dial-art" aria-hidden="true" />
-                <svg className="dial-ring" viewBox="0 0 560 560" aria-hidden="true">
+                <svg className="dial-ring" viewBox="0 0 560 560" role="progressbar" aria-label="Timer progress" aria-valuenow={Math.round(dialProgress)} aria-valuetext={`${formatTime(remaining)} remaining`}>
                   <defs>
                     <linearGradient id="track-gradient" x2="1" y2="1">
                       <stop stopColor="var(--ring-track)" />
@@ -221,7 +270,7 @@ export default function Home() {
                     </linearGradient>
                   </defs>
                   <circle cx="280" cy="280" r="270" pathLength="100" stroke="url(#track-gradient)" />
-                  <circle cx="280" cy="280" r="270" pathLength="100" stroke="url(#progress-gradient)" strokeDasharray={`${89.1 * remaining / timer.duration} 100`} strokeLinecap="round" transform="rotate(-86.5 280 280)" />
+                  {dialProgress > 0 && <circle cx="280" cy="280" r="270" pathLength="100" stroke="url(#progress-gradient)" strokeDasharray={dialProgress < 100 ? `${dialProgress} 100` : undefined} strokeLinecap="round" transform="rotate(-90 280 280)" />}
                 </svg>
                 <div className="phase-pill"><PhaseIcon aria-hidden="true" />{phaseLabels[timer.phase]}</div>
                 <div className="countdown" role="timer" aria-live="off" aria-label={`${phaseLabels[timer.phase]} time remaining`}>{formatTime(remaining)}</div>
@@ -251,13 +300,16 @@ export default function Home() {
             </section>
 
             <aside className="summary" aria-label="Session summary">
-              <section className="session-highlight">
-                <FocusIcon className="highlight-target" aria-hidden="true" />
-                <div>
-                  <h2>Focus Sessions</h2>
-                  <div className="highlight-count"><span className={focusSessions.length === 1 ? "single-count" : undefined}>{focusSessions.length}</span><span className="count-rays" aria-hidden="true" /></div>
-                </div>
-              </section>
+              <div className="focus-summary">
+                <section className="session-highlight">
+                  <FocusIcon className="highlight-target" aria-hidden="true" />
+                  <div>
+                    <h2>Focus Sessions</h2>
+                    <div className="highlight-count"><span className={focusSessions.length === 1 ? "single-count" : undefined}>{focusSessions.length}</span><span className="count-rays" aria-hidden="true" /></div>
+                  </div>
+                </section>
+                <button className="reset-sessions" type="button" onClick={resetSessions}>Reset sessions</button>
+              </div>
 
               <section className="summary-card today-card">
                 <h2><Calendar aria-hidden="true" />Today</h2>
@@ -282,9 +334,10 @@ export default function Home() {
         {view === "Sessions" && (
           <section className="summary-card detail-panel">
             <h2><Calendar aria-hidden="true" />Session history</h2>
-            {data.sessions.length ? (
+            {syncError && <div className="action-row"><p role="status">{syncError}</p><button className="action-button" type="button" disabled={running} onClick={retrySync}>Retry sync</button></div>}
+            {history.length ? (
               <ul className="session-list">
-                {data.sessions.map((session) => {
+                {history.map((session) => {
                   const Icon = phaseIcons[session.phase];
                   return (
                     <li key={session.id}>
@@ -305,6 +358,10 @@ export default function Home() {
           onPreferences={updatePreferences}
         />}
       </main>
+
+      <dialog ref={timerEditor} className="confirm-dialog timer-editor-dialog" aria-label="Edit timer" onClose={() => setEditor(null)}>
+        {view === "Timer" && editor && <PresetEditor key={editor.id ?? "new"} initial={editor} title="Edit timer" onSave={savePreset} onCancel={closeEditor} />}
+      </dialog>
 
       <dialog ref={dialog} className="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description" onClose={(event) => {
         if (event.currentTarget.returnValue === "confirm") pending?.confirm();

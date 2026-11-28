@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/focusSessions/{sessionId} {
+      function ownsSession() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      function validCompletion() {
+        let data = request.resource.data;
+        return sessionId.matches('^[a-f0-9]{32}$')
+          && data.keys().hasAll(['minutes', 'finishedAt'])
+          && data.keys().hasOnly(['minutes', 'finishedAt'])
+          && data.minutes is int && data.minutes >= 1 && data.minutes <= 90
+          && data.finishedAt is int && data.finishedAt > 0;
+      }
+
+      allow read: if ownsSession();
+      allow create: if ownsSession() && validCompletion();
+      allow update: if ownsSession() && validCompletion() && request.resource.data == resource.data;
+    }
+  }
+}

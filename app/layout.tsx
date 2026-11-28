@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Pomodoro Focus",
+  title: "Focus Loop",
   description: "Work in focused sessions, take short breaks, and get more done.",
 };
 
